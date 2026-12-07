@@ -11,7 +11,7 @@
 
 services:
   kleinanzeigen-mcp:
-    image: ${KA_IMAGE:-ghcr.io/YOUR_GITHUB_USER/kleinanzeigen-mcp:latest}
+    image: ${KA_IMAGE:-ghcr.io/YOUR_GITHUB_USER/kleinanzeigen-mcp-kit:latest}
     build:
       context: .
       dockerfile: docker/Dockerfile

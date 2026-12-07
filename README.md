@@ -62,8 +62,8 @@ Reverse proxy or Tailscale Funnel ──►  container "kleinanzeigen-mcp"
 ## 1. Get the image
 
 Fork or copy this repository to your own GitHub account (it can stay **private**). The included GitHub Actions
-workflow (`.github/workflows/image.yml`) runs the tests and publishes the image to
-`ghcr.io/<your-github-user>/kleinanzeigen-mcp:latest` – on every push and every Monday (new bot releases are
+workflow (`.github/workflows/image.yml`) runs the tests and publishes the image (named after the repository) to
+`ghcr.io/<your-github-user>/kleinanzeigen-mcp-kit:latest` – on every push and every Monday (new bot releases are
 picked up automatically). Run it once manually: *Actions → image → Run workflow*.
 
 Pulling a private image needs a login once on your server (GitHub → Settings → Developer settings →
@@ -103,7 +103,7 @@ echo 'mkdir -p /root/.docker && cp /boot/config/ghcr-docker-config.json /root/.d
 ## 2b. Install – Docker Compose
 
 ```bash
-git clone https://github.com/<your-github-user>/kleinanzeigen-mcp.git && cd kleinanzeigen-mcp
+git clone https://github.com/<your-github-user>/kleinanzeigen-mcp-kit.git && cd kleinanzeigen-mcp-kit
 cp .env.example .env      # set KA_IMAGE, KA_PUBLIC_URL, VNC_PASSWORD …
 docker compose up -d      # or: docker compose up -d --build
 docker compose logs -f
@@ -310,7 +310,7 @@ Reverse Proxy oder Tailscale Funnel ──►  Container "kleinanzeigen-mcp"
 ## 1. Image beziehen
 
 Repo in deinen eigenen GitHub-Account forken/kopieren (darf **privat** bleiben). Der GitHub-Actions-Workflow
-testet und veröffentlicht das Image nach `ghcr.io/<dein-github-name>/kleinanzeigen-mcp:latest` – bei jedem Push und
+testet und veröffentlicht das Image (benannt nach dem Repo) nach `ghcr.io/<dein-github-name>/kleinanzeigen-mcp-kit:latest` – bei jedem Push und
 jeden Montag (neue Bot-Versionen kommen automatisch). Einmal manuell starten: *Actions → image → Run workflow*.
 
 Für ein privates Image einmal auf dem Server anmelden (Token „classic“ nur mit **read:packages**):
@@ -349,7 +349,7 @@ Alternativ lokal bauen: `docker compose up -d --build`.
 ## 2b. Installation – Docker Compose
 
 ```bash
-git clone https://github.com/<dein-github-name>/kleinanzeigen-mcp.git && cd kleinanzeigen-mcp
+git clone https://github.com/<dein-github-name>/kleinanzeigen-mcp-kit.git && cd kleinanzeigen-mcp-kit
 cp .env.example .env      # KA_IMAGE, KA_PUBLIC_URL, VNC_PASSWORD … anpassen
 docker compose up -d      # oder: docker compose up -d --build
 docker compose logs -f

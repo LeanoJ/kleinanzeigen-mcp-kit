@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>kleinanzeigen-mcp</Name>
-  <Repository>ghcr.io/YOUR_GITHUB_USER/kleinanzeigen-mcp:latest</Repository>
-  <Registry>https://github.com/YOUR_GITHUB_USER/kleinanzeigen-mcp</Registry>
+  <Repository>ghcr.io/YOUR_GITHUB_USER/kleinanzeigen-mcp-kit:latest</Repository>
+  <Registry>https://github.com/YOUR_GITHUB_USER/kleinanzeigen-mcp-kit</Registry>
   <Network>bridge</Network>
   <Shell>bash</Shell>
   <Privileged>false</Privileged>

@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Image-Name (klein geschrieben)
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/kleinanzeigen-mcp" >> "$GITHUB_ENV"
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"   # ghcr.io/<owner>/<repo-name>
 
       - name: Aktuellen Bot-Release ermitteln (bricht den Build-Cache bei neuer Version)
         env:

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Einrichtung im Container. Die Unraid-Konsole läuft als root - Dateien sollen aber dem Nutzer gehören,
+# unter dem der Server läuft (Besitzer von /mnt/data), sonst kann er sie nicht lesen.
+if [ "$(id -u)" = 0 ]; then
+   uid=$(stat -c %u /mnt/data)
+   gid=$(stat -c %g /mnt/data)
+   if [ "$uid" != 0 ]; then
+      export HOME=/tmp/home
+      mkdir -p "$HOME" && chown "$uid:$gid" "$HOME"
+      exec setpriv --reuid="$uid" --regid="$gid" --clear-groups /opt/ka-mcp/.venv/bin/python /opt/ka-mcp/ka_setup.py "$@"
+   fi
+fi
+exec /opt/ka-mcp/.venv/bin/python /opt/ka-mcp/ka_setup.py "$@"

@@ -1,0 +1,12 @@
+# Laufzeitdaten (nicht versionieren)
+logs/
+.browser-profile/
+.temp/
+.state/
+.scoped-*.yaml
+.verify-*.yaml
+.bot.lock
+*.log
+*.tmp
+eingang/*
+!eingang/.gitkeep

@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Laufzeit / lokale Daten (gehören nicht in das Code-Repo)
+logs/
+.state/
+*.log
+*.tmp
+.bot.lock
+.scoped-*.yaml
+.verify-*.yaml
+kleinanzeigen-bot*.exe*
+
+# Editor / OS
+.vscode/
+Thumbs.db
+desktop.ini
+
+# Docker Compose: eigene Werte und Daten nie committen
+.env
+data/

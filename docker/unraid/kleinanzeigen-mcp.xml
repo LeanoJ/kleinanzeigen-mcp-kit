@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>kleinanzeigen-mcp</Name>
+  <Repository>ghcr.io/YOUR_GITHUB_USER/kleinanzeigen-mcp:latest</Repository>
+  <Registry>https://github.com/YOUR_GITHUB_USER/kleinanzeigen-mcp</Registry>
+  <Network>bridge</Network>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Overview>Kleinanzeigen-MCP: kleinanzeigen-bot (Chromium + Web-Desktop) mit MCP-Server für Claude (Custom Connector, Login mit Passwort + TOTP). Einrichtung in der Konsole: ka-setup auth / ka-setup credentials.</Overview>
+  <Category>Tools:</Category>
+  <WebUI>http://[IP]:[PORT:6080]/</WebUI>
+  <ExtraParams>--shm-size=1g</ExtraParams>
+  <Config Name="MCP-Server (HTTP)" Target="8080" Default="18080" Mode="tcp" Description="Ziel für den Reverse Proxy (kleinanzeigen.deine-domain.de). Nicht am Router freigeben." Type="Port" Display="always" Required="true" Mask="false">18080</Config>
+  <Config Name="Web-Desktop (KasmVNC)" Target="6080" Default="16080" Mode="tcp" Description="Nur für Captcha/SMS/Login. Über Reverse Proxy mit Login veröffentlichen (ka-desktop.deine-domain.de)." Type="Port" Display="always" Required="true" Mask="false">16080</Config>
+  <Config Name="Daten" Target="/mnt/data" Default="/mnt/user/appdata/kleinanzeigen-mcp" Mode="rw" Description="Anzeigen (Git-Repo), Browserprofil, Logs, Login- und Zugangsdaten." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/kleinanzeigen-mcp</Config>
+  <Config Name="Öffentliche URL" Target="KA_PUBLIC_URL" Default="" Description="https-URL des MCP-Servers hinter dem Reverse Proxy, z. B. https://kleinanzeigen.deine-domain.de (in Claude: .../mcp)" Type="Variable" Display="always" Required="true" Mask="false">https://kleinanzeigen.example.com</Config>
+  <Config Name="Desktop-URL" Target="KA_DESKTOP_URL" Default="" Description="https-URL des Web-Desktops, z. B. https://ka-desktop.deine-domain.de" Type="Variable" Display="always" Required="false" Mask="false">https://ka-desktop.example.com</Config>
+  <Config Name="Cookie-Domain" Target="KA_COOKIE_DOMAIN" Default="" Description="Gemeinsame Domain für den Login an MCP und Desktop, mit Punkt davor, z. B. .deine-domain.de" Type="Variable" Display="always" Required="false" Mask="false">.example.com</Config>
+  <Config Name="VNC-Passwort" Target="VNC_PASSWORD" Default="" Description="Zusätzliches Passwort des Web-Desktops (mind. 6 Zeichen; leer = wird erzeugt und unter /mnt/data/.vnc-password gespeichert)" Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="Max. Veröffentlichungen pro Tag" Target="KA_MAX_PUBLISH_PER_DAY" Default="3" Type="Variable" Display="advanced" Required="false" Mask="false">3</Config>
+  <Config Name="Zeitzone" Target="TZ" Default="Europe/Berlin" Type="Variable" Display="advanced" Required="false" Mask="false">Europe/Berlin</Config>
+</Container>

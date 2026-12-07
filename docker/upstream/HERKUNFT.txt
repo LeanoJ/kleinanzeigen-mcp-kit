@@ -1,0 +1,5 @@
+Dateien aus https://github.com/Second-Hand-Friends/kleinanzeigen-bot (docker/image/),
+Commit 2687db605f1b6d1aae5b11320deb6a3667bd9aaa, unverändert übernommen.
+Lizenz: AGPL-3.0-or-later, © Sebastian Thomschke and contributors (siehe SPDX-Header in den Dateien).
+Grund: Das veröffentlichte Image ghcr.io/second-hand-friends/kleinanzeigen-bot hatte für amd64 defekte Manifeste;
+deshalb baut kleinanzeigen-mcp die Laufzeitumgebung selbst und nutzt die offizielle Release-Binary.

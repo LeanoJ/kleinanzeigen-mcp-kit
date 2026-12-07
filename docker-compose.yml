@@ -1,0 +1,33 @@
+# kleinanzeigen-mcp - Docker Compose
+#
+#   cp .env.example .env   # adjust values
+#   docker compose up -d   # uses the prebuilt image, or: docker compose up -d --build
+#   docker compose exec kleinanzeigen-mcp ka-setup auth
+#   docker compose exec kleinanzeigen-mcp ka-setup credentials
+#
+# Ports are bound to 127.0.0.1 by default: put a reverse proxy or Tailscale on the same host in front.
+# If your reverse proxy runs on another machine, change 127.0.0.1 to the LAN IP of this host.
+# Never forward these ports on your router.
+
+services:
+  kleinanzeigen-mcp:
+    image: ${KA_IMAGE:-ghcr.io/YOUR_GITHUB_USER/kleinanzeigen-mcp:latest}
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: app
+    container_name: kleinanzeigen-mcp
+    restart: unless-stopped
+    shm_size: 1gb                      # Chromium needs shared memory
+    ports:
+      - "127.0.0.1:${KA_MCP_PORT:-18080}:8080"      # MCP server (HTTP, OAuth login)
+      - "127.0.0.1:${KA_DESKTOP_PORT:-16080}:6080"  # web desktop (KasmVNC) for captcha/SMS/login
+    environment:
+      KA_PUBLIC_URL: ${KA_PUBLIC_URL:?set KA_PUBLIC_URL in .env}
+      KA_DESKTOP_URL: ${KA_DESKTOP_URL:-}
+      KA_COOKIE_DOMAIN: ${KA_COOKIE_DOMAIN:-}
+      VNC_PASSWORD: ${VNC_PASSWORD:-}
+      KA_MAX_PUBLISH_PER_DAY: ${KA_MAX_PUBLISH_PER_DAY:-3}
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - ${KA_DATA_DIR:-./data}:/mnt/data   # ads (git repo), browser profile, logs, secrets

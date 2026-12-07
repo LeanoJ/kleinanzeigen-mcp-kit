@@ -1,0 +1,7 @@
+# Nur Server-Code und Docker-Dateien ins Image - keine Anzeigen, Logs, Browserprofile oder Zugangsdaten.
+*
+!mcp-server/
+!docker/
+mcp-server/.venv
+mcp-server/**/__pycache__
+mcp-server/.pytest_cache

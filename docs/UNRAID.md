@@ -13,7 +13,7 @@ Claude (App/Web)  ──HTTPS──►  Reverse Proxy  ──►  Container klei
 ## 1. Image beziehen
 
 Das Image baut GitHub Actions aus dem privaten Repo und legt es privat unter
-`ghcr.io/<github-user>/kleinanzeigen-mcp:latest` ab (montags automatisch neu, inkl. neuer Bot-Version).
+`ghcr.io/<github-user>/<repo-name>:latest` ab (montags automatisch neu, inkl. neuer Bot-Version).
 Es baut die Laufzeit (Debian, Chromium, KasmVNC) nach dem Vorbild des offiziellen Bot-Images selbst und lädt die
 offizielle Bot-Binary aus dem GitHub-Release (SHA256-geprüft) – unabhängig vom veröffentlichten Bot-Image,
 dessen amd64-Variante auf ghcr.io zeitweise defekt war.

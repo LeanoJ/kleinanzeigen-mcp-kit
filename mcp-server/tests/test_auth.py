@@ -221,3 +221,13 @@ def test_remote_take_photos_only_from_inbox(remote, tmp_path):
     Image.new("RGB", (10, 10)).save(outside, "JPEG")
     with pytest.raises(Exception, match="nur Fotos aus dem Eingang"):
         mod.take_photos("neu-foto", [str(outside)])
+
+
+def test_host_check_accepts_public_url_with_port(remote):
+    """Tailscale Funnel auf :8443/:10000: der Host-Header enthält den Port und muss erlaubt sein."""
+    _, mod, _ = remote
+    assert all(":10000" not in h for h in mod.http_security(8080).allowed_hosts)
+    mod.PUBLIC_URL = "https://box.tail1234.ts.net:10000"
+    sec = mod.http_security(8080)
+    assert "box.tail1234.ts.net:10000" in sec.allowed_hosts and "box.tail1234.ts.net" in sec.allowed_hosts
+    assert "https://box.tail1234.ts.net:10000" in sec.allowed_origins

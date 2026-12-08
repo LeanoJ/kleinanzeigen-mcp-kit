@@ -38,6 +38,7 @@ docker login ghcr.io -u <github-user>
 | Cookie-Domain (`KA_COOKIE_DOMAIN`) | `.deine-domain.de` |
 | Daten | `/mnt/user/appdata/kleinanzeigen-mcp` |
 | Ports (Host) | 18080 → MCP, 16080 → Desktop – **nicht** am Router freigeben |
+| Abgelaufene Anzeigen aufbewahren (`KA_KEEP_EXPIRED`) | `0` = aus (Standard), `1` = abgelaufene Anzeigen sichern und wieder einstellbar machen |
 
 `--shm-size=1g` steht schon in den Extra-Parametern (Chromium braucht Shared Memory).
 

@@ -2,6 +2,8 @@
 
 Struktur: anzeigen/<slug>/ad_<slug>.yaml + anzeigen/<slug>/bilder/*
 Archiv:   anzeigen/_archiv/<slug>[-JJJJMMTT]/   (nicht im ad_files-Glob)
+Abgelaufen: anzeigen/_abgelaufen/<slug>[-JJJJMMTT]/ + abgelaufen.json (optional, KA_KEEP_EXPIRED) - online
+          abgelaufene/entfernte Anzeigen, die sich mit restore_expired wieder als Entwurf einstellen lassen.
 Entwurf:  Anzeige ohne ``id`` (neue Anzeigen werden immer mit ``active: false`` angelegt).
 """
 
@@ -27,6 +29,10 @@ from ruamel.yaml.scalarstring import LiteralScalarString
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,48}[a-z0-9]$")  # 2-50 Zeichen
 BOT_MANAGED = ("id", "created_on", "updated_on", "content_hash", "repost_count", "price_reduction_count")
+# Felder, die an der früheren Online-Anzeige hängen und beim erneuten Einstellen entfallen
+ONLINE_BOUND = ("id", "created_on", "updated_on", "content_hash", "online_state", "expires_on")
+EXPIRED_DIR = "_abgelaufen"
+EXPIRED_META = "abgelaufen.json"
 NOT_SETTABLE = frozenset(BOT_MANAGED) | {"active"}
 SCHEMA_LINE = ("yaml-language-server: $schema=https://raw.githubusercontent.com/Second-Hand-Friends/"
                "kleinanzeigen-bot/main/schemas/ad.schema.json")
@@ -474,6 +480,88 @@ class AdStore:
                 dest, n = dest_root / f"{base}-{n}", n + 1
         shutil.move(str(src), str(dest))
         return dest
+
+    # ------------------------------------------------------------------ abgelaufene Anzeigen
+
+    @property
+    def expired_dir(self) -> Path:
+        return self.anz_dir / EXPIRED_DIR
+
+    def park_expired(self, slug: str, info: dict[str, Any]) -> Path:
+        """Online abgelaufene/entfernte Anzeige samt Bildern unverändert nach anzeigen/_abgelaufen/ legen."""
+        src = self.ad_dir(slug)
+        _, data, _ = self.load(slug)
+        self.expired_dir.mkdir(parents=True, exist_ok=True)
+        dest = self.expired_dir / slug
+        if dest.exists():
+            base = f"{slug}-{date.today():%Y%m%d}"
+            dest, n = self.expired_dir / base, 2
+            while dest.exists():
+                dest, n = self.expired_dir / f"{base}-{n}", n + 1
+        shutil.move(str(src), str(dest))
+        meta = {"slug": slug, "id": data.get("id"), "titel": data.get("title"), "preis": data.get("price"),
+                "erkannt_am": date.today().isoformat(), **info}
+        (dest / EXPIRED_META).write_text(json.dumps(to_plain(meta), ensure_ascii=False, indent=2) + "\n",
+                                         encoding="utf-8", newline="\n")
+        return dest
+
+    def expired_entries(self) -> list[dict[str, Any]]:
+        if not self.expired_dir.is_dir():
+            return []
+        out = []
+        for d in sorted(self.expired_dir.iterdir()):
+            files = sorted(d.glob("ad_*.yaml")) if d.is_dir() else []
+            if len(files) != 1:
+                continue
+            try:
+                meta = json.loads((d / EXPIRED_META).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                meta = {}
+            data = make_yaml().load(files[0].read_text(encoding="utf-8")) or {}
+            images, _ = self.resolve_images(files[0], data)
+            out.append({"name": d.name, "titel": data.get("title"), "preis": data.get("price"),
+                        "frueher_id": data.get("id") or meta.get("id"), "bilder": len(images),
+                        "erkannt_am": meta.get("erkannt_am"), "grund": meta.get("grund"),
+                        "ablaufdatum": meta.get("ablaufdatum")})
+        return to_plain(out)
+
+    def restore_expired(self, name: str, as_draft: bool = True) -> dict[str, Any]:
+        """Aufbewahrte Anzeige zurück nach anzeigen/<slug>/ holen.
+
+        as_draft=True: Felder der früheren Online-Anzeige (ID, Hash, Daten) entfernen und ``active: false`` setzen -
+        die Anzeige ist dann ein normaler Entwurf für publish_ad. as_draft=False: unverändert zurück (Fehlerkennung)."""
+        names = [e["name"] for e in self.expired_entries()]
+        if name not in names:
+            close = difflib.get_close_matches(str(name), names, n=3, cutoff=0.4)
+            raise AdError(f"Keine aufbewahrte Anzeige '{name}'." + (f" Meintest du: {', '.join(close)}?" if close
+                          else f" Vorhanden: {', '.join(names) or '-'}"))
+        src = self.expired_dir / name
+        try:
+            meta = json.loads((src / EXPIRED_META).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            meta = {}
+        base = str(meta.get("slug") or name)
+        if not SLUG_RE.match(base):
+            base = slugify(base)
+        slug, n = base, 2
+        while (self.anz_dir / slug).exists():
+            slug, n = f"{base}-{n}", n + 1
+        dest = self.anz_dir / slug
+        shutil.move(str(src), str(dest))
+        (dest / EXPIRED_META).unlink(missing_ok=True)
+        old_file = sorted(dest.glob("ad_*.yaml"))[0]
+        path = dest / f"ad_{slug}.yaml"
+        if old_file != path:
+            old_file.replace(path)
+        _, data, _ = self.load(slug)
+        old_id = data.get("id")
+        if as_draft:
+            for key in ONLINE_BOUND:
+                data.pop(key, None)
+            self._set_key(data, "active", False)
+            self.write(path, data)
+        return {"slug": slug, "frueher_id": to_plain(old_id), "status": self.status_of(data),
+                "file": path.relative_to(self.root).as_posix()}
 
     # ------------------------------------------------------------------ import normalization
 

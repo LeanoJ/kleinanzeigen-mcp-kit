@@ -327,7 +327,7 @@ class Runner:
         for f in scoped_files or []:
             f = Path(f).resolve()
             anz = (self.root / "anzeigen").resolve()
-            if anz not in f.parents or "_archiv" in f.relative_to(anz).parts:
+            if anz not in f.parents or {"_archiv", "_abgelaufen"} & set(f.relative_to(anz).parts):
                 raise BotGuardError(f"Datei liegt nicht unter anzeigen/ (oder im Archiv): {f}")
             if not f.is_file():
                 raise BotGuardError(f"Anzeigendatei fehlt: {f}")

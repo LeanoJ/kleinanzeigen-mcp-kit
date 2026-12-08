@@ -4,7 +4,7 @@ Protokolliert jeden Aufruf (argv, Zugangsdaten aus der Env, geladene ad_files, s
 in $FAKE_BOT_RECORD und simuliert die Wirkung der Befehle auf die Anzeigendateien.
 Schreibt absichtlich Rauschen nach stdout/stderr, um die stdout-Sauberkeit des MCP-Servers zu prüfen.
 
-Steuerung per Env: FAKE_BOT_FAIL=cmd1,cmd2 · FAKE_BOT_SLEEP=sek · FAKE_BOT_PUBLISH_NOID=1 · FAKE_BOT_NEW_ID=...
+Steuerung per Env: FAKE_BOT_LIST=empty|garbage|inactive|inactive_expired · FAKE_BOT_FAIL=cmd1,cmd2 · FAKE_BOT_SLEEP=sek · FAKE_BOT_PUBLISH_NOID=1 · FAKE_BOT_NEW_ID=...
 """
 
 import json
@@ -88,8 +88,20 @@ def main(argv: list[str]) -> int:
     elif cmd == "status":
         print(" _ BANNER _\n  Version: fake\n\n[INFO] App Version: fake\nStatus: 2 Anzeigen (fake)")
     elif cmd == "list":
-        print(" _ BANNER _\n[INFO] Erstelle Browser-Sitzung...\n"
-              "ID: 3000000001\n  Titel: Online Testanzeige\n  Status: Aktiv\n  Ablaufdatum: 01.01.2099")
+        mode = os.environ.get("FAKE_BOT_LIST", "")
+        if mode == "empty":
+            print(" _ BANNER _\n[INFO] Erstelle Browser-Sitzung...\nKeine Online-Anzeigen gefunden.")
+        elif mode == "garbage":
+            print(" _ BANNER _\n[INFO] Erstelle Browser-Sitzung...")
+        elif mode == "inactive_expired":
+            print(" _ BANNER _\n[INFO] Erstelle Browser-Sitzung...\n"
+                  "ID: 3000000001\n  Titel: Online Testanzeige\n  Status: inaktiv\n  Ablaufdatum: 01.01.2020")
+        elif mode == "inactive":
+            print(" _ BANNER _\n[INFO] Erstelle Browser-Sitzung...\n"
+                  "ID: 3000000001\n  Titel: Online Testanzeige\n  Status: inaktiv\n  Ablaufdatum: 01.01.2099")
+        else:
+            print(" _ BANNER _\n[INFO] Erstelle Browser-Sitzung...\n"
+                  "ID: 3000000001\n  Titel: Online Testanzeige\n  Status: Aktiv\n  Ablaufdatum: 01.01.2099")
     elif cmd == "verify":
         log(f"-> {len(ad_files)} Anzeigendateien gefunden")
         log("FERTIG: Keine Konfigurationsfehler gefunden.")

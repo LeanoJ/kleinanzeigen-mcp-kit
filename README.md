@@ -227,6 +227,15 @@ SMS or e-mail confirmation:
 | `save_ad`, `verify_ads` | create/edit drafts, validate | no |
 | `publish_ad`, `update_ad`, `extend_ads`, `reserve_ad`, `activate_ad`, `delete_ad` | change listings | **yes** |
 | `download_ads`, `bot_login`, `job_status`, `bot_continue` | import, login, background jobs | no |
+| `sync_expired`, `list_expired`, `restore_ad` *(only with `KA_KEEP_EXPIRED=1`)* | keep expired ads, bring them back as drafts | no |
+
+### Optional: keep expired ads (`KA_KEEP_EXPIRED=1`)
+
+Off by default. When switched on, *"check for expired ads"* (`sync_expired`) compares your local ads with your
+account. Ads that are no longer listed, or are inactive and past their expiry date, are moved with text, price and
+photos to `anzeigen/_abgelaufen/` – nothing is changed online. *"Put the router back online"* (`restore_ad`) turns
+such an ad into a normal draft; after your OK `publish_ad` posts it as a new ad (counts towards the daily limit).
+Only ads that exist locally can be kept – run `download_ads` once for ads created outside of Claude.
 
 ## Security
 
@@ -459,6 +468,21 @@ SMS- oder E-Mail-Bestätigung:
 - *„Preis auf 25 €“*, *„ist reserviert“*, *„wieder frei“*, *„verkauft“*, *„verlänger was bald abläuft“*,
   *„was ist online?“*
 - Verlängern statt neu einstellen (behält Merker, zählt nicht ins Kontingent; nur ≤ 8 Tage vor Ablauf).
+
+### Optional: abgelaufene Anzeigen aufbewahren (`KA_KEEP_EXPIRED=1`)
+
+Standardmäßig aus; in der Unraid-Vorlage das Feld *Abgelaufene Anzeigen aufbewahren* auf `1` stellen. Dann gibt es
+drei zusätzliche Tools:
+
+- *„Prüf, ob Anzeigen abgelaufen sind“* (`sync_expired`): gleicht die lokalen Anzeigen mit deinem Konto ab. Was dort
+  nicht mehr steht oder inaktiv und über dem Ablaufdatum ist, wandert mit Text, Preis und Fotos nach
+  `anzeigen/_abgelaufen/`. Online wird dabei nichts geändert.
+- *„Welche Anzeigen sind abgelaufen?“* (`list_expired`).
+- *„Stell den Router wieder ein“* (`restore_ad`): macht daraus einen normalen Entwurf; nach deinem OK stellt
+  `publish_ad` ihn als neue Anzeige ein (zählt ins Tageslimit).
+
+Aufbewahrt wird nur, was lokal vorhanden ist – Anzeigen, die du außerhalb von Claude erstellt hast, einmal mit
+`download_ads` übernehmen.
 
 Die Tool-Übersicht steht im englischen Teil oben.
 

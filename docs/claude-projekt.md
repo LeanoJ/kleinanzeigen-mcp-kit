@@ -30,6 +30,10 @@ E-Mail-Adressen oder Bankdaten. Der Schlusstext (Privatverkauf/Abholung) wird au
 `delete_ad`. Reserviert/frei → `reserve_ad`/`activate_ad`. Läuft bald ab → `extend_ads` (nur ≤ 8 Tage vorher)
 statt neu einstellen. Überblick → `list_ads` und `bot_status`.
 
+**Abgelaufene Anzeigen** (nur wenn die Aufbewahrung eingeschaltet ist, `KA_KEEP_EXPIRED=1`): `sync_expired` sichert
+Anzeigen, die online abgelaufen oder entfernt sind; `list_expired` zeigt sie. Will ich eine wieder einstellen:
+`restore_ad`, Freigabe-Übersicht zeigen (Preis noch aktuell?), erst nach meinem OK `publish_ad`.
+
 **Bot-Jobs:** Längere Aktionen laufen als Job. Kommt kein Ergebnis, frag mit `job_status` nach.
 Bei „wartet_auf_dich“ sag mir, dass ich im Web-Desktop Captcha/SMS/Login erledigen soll, und mach nach meinem
 „weiter“ mit `bot_continue` weiter. Nie blind wiederholen, besonders nicht bei „unsicher“.

@@ -16,6 +16,8 @@ Env
   KA_AUTH_FILE            Login-Konfiguration (Default <state>/auth.json, angelegt mit ka-setup auth)
   KA_CREDENTIALS_FILE     Zugangsdaten für den Bot (statt Windows-Keyring)
   KA_ALLOWED_REDIRECT_HOSTS  erlaubte OAuth-Redirect-Hosts (Default claude.ai,claude.com)
+  KA_KEEP_EXPIRED         1 = online abgelaufene/entfernte Anzeigen aufbewahren und wieder einstellbar machen
+                          (Tools sync_expired, list_expired, restore_ad; Default 0 = aus)
   KA_BOT_CMD, KA_CONSOLE_MODE, KA_INTERACTIVE, KA_BOT_TIMEOUT_S, KA_MAX_PUBLISH_PER_DAY, KA_TOOL_WAIT_S, KA_AUTOCOMMIT
 """
 
@@ -52,6 +54,7 @@ STATE_DIR = Path(os.environ.get("KA_STATE_DIR") or ROOT / ".state")
 MAX_PUBLISH_PER_DAY = int(os.environ.get("KA_MAX_PUBLISH_PER_DAY", "3"))
 WAIT_S = float(os.environ.get("KA_TOOL_WAIT_S", "45" if REMOTE else "1200"))
 HISTORY = ROOT / "logs" / "publish-history.jsonl"
+KEEP_EXPIRED = os.environ.get("KA_KEEP_EXPIRED", "0").strip().lower() in {"1", "true", "yes", "on", "ja"}
 
 configure_logging(ROOT)
 store = AdStore(ROOT)
@@ -85,10 +88,22 @@ Web-Desktop Captcha/SMS/Login erledigen, danach bot_continue. Nie blind wiederho
 Keine Sammelaktionen, wenige Veröffentlichungen pro Tag (Limit 3). Jede Änderung wird automatisch committet.
 """
 
+INSTRUCTIONS_EXPIRED = """\
+Abgelaufene Anzeigen (Aufbewahrung ist eingeschaltet): Läuft eine Anzeige online ab oder wird sie vom Portal entfernt,
+bleibt sie mit Text, Preis und Fotos erhalten. sync_expired gleicht mit dem Portal ab und legt solche Anzeigen nach
+anzeigen/_abgelaufen/ (nur lokal). list_expired zeigt sie. Wieder einstellen: restore_ad -> normaler Entwurf ->
+Freigabe-Übersicht -> nach ausdrücklichem OK publish_ad (zählt ins Tageslimit, neue Anzeige mit neuer ID).
+Solange eine Anzeige noch läuft, immer verlängern (extend_ads) statt neu einstellen.
+"""
+if KEEP_EXPIRED:
+    INSTRUCTIONS += INSTRUCTIONS_EXPIRED
+
 ANN_READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
 ANN_LOCAL = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
 ANN_WEB_READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=True)
 ANN_ONLINE = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=True)
+# liest online (Bot-Befehl list), ändert aber nur lokale Dateien
+ANN_SYNC = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True)
 
 
 # ---------------------------------------------------------------------------- server construction
@@ -267,6 +282,35 @@ def _parse_online_list(text: str) -> list[dict[str, Any]]:
     return ads
 
 
+def _expired_candidates(list_output: str) -> dict[str, list[dict[str, Any]]]:
+    """Lokale Online-Anzeigen mit der Online-Liste abgleichen.
+
+    abgelaufen: nicht mehr im Konto gelistet ODER inaktiv mit Ablaufdatum in der Vergangenheit.
+    unklar:     inaktiv ohne abgelaufenes Datum (z. B. selbst deaktiviert) - wird nie verschoben."""
+    online = _parse_online_list(list_output)
+    if not online and not re.search(r"Keine Online-Anzeigen gefunden|No online ads found", list_output):
+        raise AdError("Online-Liste nicht lesbar (weder Anzeigen noch die Meldung 'Keine Online-Anzeigen gefunden') - "
+                      "nichts verschoben. Mit bot_status(online=true) prüfen, ggf. bot_login.")
+    by_id = {int(a["id"]): a for a in online}
+    expired, unclear = [], []
+    for slug in store.slugs():
+        data = store.load(slug)[1]
+        if not data.get("id"):
+            continue
+        base = {"slug": slug, "id": int(data["id"]), "titel": data.get("title")}
+        entry = by_id.get(int(data["id"]))
+        if entry is None:
+            expired.append({**base, "grund": "nicht mehr online"})
+        elif str(entry.get("status") or "").lower() in {"inaktiv", "inactive"}:
+            days = entry.get("days_left")
+            if days is not None and days < 0:
+                expired.append({**base, "grund": "abgelaufen (online noch inaktiv geführt)",
+                                "ablaufdatum": entry.get("expires")})
+            else:
+                unclear.append({**base, "status": entry.get("status"), "ablaufdatum": entry.get("expires")})
+    return {"abgelaufen": expired, "unklar": unclear}
+
+
 def _job_response(job: Job, wait_s: float = WAIT_S) -> dict[str, Any]:
     """Wartet bis zu wait_s; fertige Jobs liefern ihr Ergebnis direkt (oberste Ebene), sonst den Job-Status."""
     jobs.wait(job, wait_s)
@@ -288,8 +332,11 @@ def list_ads() -> dict[str, Any]:
     """Übersicht aller lokalen Anzeigen: Slug, Titel, Preis, Preisart, Status (entwurf/online/online lokal inaktiv), ID, Anzahl Bilder, Versand."""
     ads = [store.summary(s) for s in store.slugs()]
     archiv = store.anz_dir / "_archiv"
-    return {"anzeigen": ads, "anzahl": len(ads),
-            "archiviert": len([p for p in archiv.iterdir() if p.is_dir()]) if archiv.exists() else 0}
+    out = {"anzeigen": ads, "anzahl": len(ads),
+           "archiviert": len([p for p in archiv.iterdir() if p.is_dir()]) if archiv.exists() else 0}
+    if KEEP_EXPIRED:
+        out["abgelaufen_aufbewahrt"] = len(store.expired_entries())
+    return out
 
 
 @server.tool(ANN_READ)
@@ -347,6 +394,14 @@ def bot_status(online: bool = True) -> dict[str, Any]:
         d = lst.as_dict()
         if lst.ok:
             d["anzeigen"] = _parse_online_list(lst.output)
+            if KEEP_EXPIRED:
+                try:
+                    gone = _expired_candidates(lst.output)["abgelaufen"]
+                except AdError:
+                    gone = []
+                if gone:
+                    d["nicht_mehr_online"] = gone
+                    d["hinweis"] = "Abgelaufene/entfernte Anzeigen gefunden - mit sync_expired aufbewahren."
         out["online"] = d
     return out
 
@@ -622,6 +677,70 @@ def delete_ad(slug: str) -> dict[str, Any]:
         return out
 
     return _run_job("delete_ad", slug, work)
+
+
+# ---------------------------------------------------------------------------- abgelaufene Anzeigen (optional)
+
+if KEEP_EXPIRED:
+
+    @server.tool(ANN_SYNC)
+    def sync_expired(nur_pruefen: bool = False, alle_bestaetigt: bool = False) -> dict[str, Any]:
+        """Abgelaufene Anzeigen sichern: gleicht die lokalen Online-Anzeigen mit dem Portal ab (Bot-Befehl list, nur
+        lesend). Anzeigen, die nicht mehr im Konto stehen oder inaktiv und über dem Ablaufdatum sind, wandern samt
+        Text, Preis und Fotos nach anzeigen/_abgelaufen/ (nur lokal, online wird nichts geändert) und lassen sich mit
+        restore_ad wieder einstellen. nur_pruefen=true zeigt nur die Kandidaten. Wären ALLE lokalen Online-Anzeigen
+        betroffen (>= 2), wird erst nach Rückfrage beim Nutzer mit alle_bestaetigt=true verschoben."""
+        _not_busy()
+        lst = runner.run("list")
+        if not lst.ok:
+            return {"synced": False, "hinweis": "Online-Liste konnte nicht geladen werden - nichts verschoben.",
+                    **lst.as_dict()}
+        found = _expired_candidates(lst.output)
+        expired = found["abgelaufen"]
+        out: dict[str, Any] = {"synced": False, "abgelaufen": expired, "unklar": found["unklar"]}
+        if found["unklar"]:
+            out["hinweis_unklar"] = ("Inaktiv, aber nicht über dem Ablaufdatum (z. B. selbst deaktiviert) - "
+                                     "bleibt unverändert.")
+        if nur_pruefen or not expired:
+            return out
+        online_local = [s for s in store.slugs() if store.load(s)[1].get("id")]
+        if len(expired) >= 2 and len(expired) == len(online_local) and not alle_bestaetigt:
+            out["hinweis"] = (f"Alle {len(expired)} lokalen Online-Anzeigen fehlen online. Falsches Konto angemeldet "
+                              "oder Liste unvollständig? Erst den Nutzer fragen, dann alle_bestaetigt=true.")
+            return out
+        moved = []
+        for item in expired:
+            dest = store.park_expired(item["slug"], {k: item[k] for k in ("grund", "ablaufdatum") if k in item})
+            moved.append({**item, "aufbewahrt_in": dest.relative_to(ROOT).as_posix()})
+        out.update(synced=True, abgelaufen=moved,
+                   commit=_commit("abgelaufen aufbewahrt: " + ", ".join(m["slug"] for m in moved)),
+                   hinweis="Wieder einstellen: restore_ad(ad=<name>) -> Entwurf -> nach OK publish_ad.")
+        return out
+
+    @server.tool(ANN_READ)
+    def list_expired() -> dict[str, Any]:
+        """Aufbewahrte abgelaufene Anzeigen (anzeigen/_abgelaufen/): Name, Titel, Preis, frühere ID, Anzahl Bilder,
+        wann und warum erkannt. Wieder einstellen mit restore_ad."""
+        entries = store.expired_entries()
+        return {"abgelaufen": entries, "anzahl": len(entries)}
+
+    @server.tool(ANN_LOCAL)
+    def restore_ad(ad: str, als_entwurf: bool = True) -> dict[str, Any]:
+        """Aufbewahrte abgelaufene Anzeige zurückholen (nur lokal, nichts geht online). ad = name aus list_expired.
+        als_entwurf=true (Standard): frühere ID/Hash werden entfernt, die Anzeige ist ein Entwurf mit allen Texten,
+        Preis und Fotos - danach wie gewohnt Freigabe-Übersicht und nach OK publish_ad (neue Anzeige, Tageslimit).
+        als_entwurf=false: unverändert mit alter ID zurück (nur wenn sie fälschlich als abgelaufen erkannt wurde)."""
+        res = store.restore_expired(ad, as_draft=als_entwurf)
+        slug = res["slug"]
+        path, data, _ = store.load(slug)
+        issues = store.validate(path, data)
+        res.update(issues=issues, publishable=not any(i["level"] in ("error", "blocker") for i in issues),
+                   commit=_commit(f"{slug}: aus _abgelaufen zurückgeholt" + (" (Entwurf)" if als_entwurf else "")))
+        if als_entwurf:
+            res["hinweis"] = ("Entwurf bereit. Preis/Text bei Bedarf mit save_ad anpassen, Freigabe-Übersicht zeigen, "
+                              "nach OK publish_ad. Steht die alte Anzeige online noch als inaktiv im Konto, dort löschen, "
+                              "damit keine Dublette entsteht.")
+        return res
 
 
 # ---------------------------------------------------------------------------- main

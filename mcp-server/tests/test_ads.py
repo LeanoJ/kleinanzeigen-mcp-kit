@@ -162,3 +162,46 @@ def test_resolve_by_id_and_suggestion(store):
 def test_slugify():
     assert slugify("Valve Steam Link + Steam Controller Bundle – Sammlerstück") == "valve-steam-link-steam-controller-bundle"
     assert slugify("Größe ÄÖÜ") == "groesse-aeoeue"
+
+
+def test_park_and_restore_expired_as_draft(store, project):
+    dest = store.park_expired("online-ad", {"grund": "nicht mehr online"})
+    assert dest == project / "anzeigen" / "_abgelaufen" / "online-ad"
+    assert "online-ad" not in store.slugs()
+    assert (dest / "bilder" / "a.jpg").is_file()  # Fotos bleiben erhalten
+    [entry] = store.expired_entries()
+    assert entry["name"] == "online-ad" and entry["frueher_id"] == 3000000001 and entry["bilder"] == 1
+    assert entry["grund"] == "nicht mehr online" and entry["titel"] == "Online Testanzeige mit Bildern"
+
+    res = store.restore_expired("online-ad")
+    assert res == {"slug": "online-ad", "frueher_id": 3000000001, "status": "entwurf",
+                   "file": "anzeigen/online-ad/ad_online-ad.yaml"}
+    _, data, text = store.load("online-ad")
+    assert data["active"] is False and data["price"] == 120 and data["title"] == "Online Testanzeige mit Bildern"
+    for key in ("id", "created_on", "updated_on", "content_hash"):
+        assert key not in data
+    assert "# eigener Kommentar, muss erhalten bleiben" in text
+    assert not (project / "anzeigen" / "online-ad" / "abgelaufen.json").exists()
+    assert store.expired_entries() == []
+
+
+def test_restore_expired_unchanged_and_slug_collision(store, project):
+    store.park_expired("online-ad", {"grund": "nicht mehr online"})
+    store.save("online-ad", {"title": "Neuer Entwurf gleichen Namens", "description": "Text", "category": "161/225",
+                             "price": 5, "shipping_type": "PICKUP"})
+    res = store.restore_expired("online-ad", as_draft=False)
+    assert res["slug"] == "online-ad-2" and res["status"] == "online" and res["frueher_id"] == 3000000001
+    assert (project / "anzeigen" / "online-ad-2" / "ad_online-ad-2.yaml").is_file()
+    assert store.load("online-ad-2")[1]["id"] == 3000000001
+    with pytest.raises(AdError, match="Keine aufbewahrte Anzeige"):
+        store.restore_expired("gibt-es-nicht")
+
+
+def test_park_expired_twice_keeps_both(store, project):
+    first = store.park_expired("online-ad", {"grund": "nicht mehr online"})
+    store.restore_expired("online-ad", as_draft=False)
+    store.park_expired("online-ad", {"grund": "nicht mehr online"})
+    store.restore_expired("online-ad", as_draft=False)
+    (first.parent / "online-ad").mkdir()  # belegter Zielname ohne Anzeige
+    second = store.park_expired("online-ad", {"grund": "nicht mehr online"})
+    assert second.parent == first.parent and second.name.startswith("online-ad-")

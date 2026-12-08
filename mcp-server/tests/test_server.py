@@ -221,3 +221,74 @@ def test_download_new_normalizes(client_factory, record_file, project):
     assert "content_hash: rehashed" in text and "- bilder/ad_5000000001__img1.jpg" in text
     rec = [r for r in read_records(record_file) if r["cmd"] == "update-content-hash"][-1]
     assert rec["ad_files"] == ["anzeigen/neue-sache-zubehoer/ad_neue-sache-zubehoer.yaml"]
+
+
+def test_expired_tools_only_with_switch(client_factory):
+    c = client_factory(KA_KEEP_EXPIRED="1")
+    tools = {t["name"] for t in c.request("tools/list")["result"]["tools"]}
+    assert tools == EXPECTED_TOOLS | {"sync_expired", "list_expired", "restore_ad"}
+    ok, ads = c.call("list_ads")
+    assert ok and ads["abgelaufen_aufbewahrt"] == 0
+
+
+def test_sync_expired_keeps_and_republishes(client_factory, record_file, project):
+    c = client_factory(KA_KEEP_EXPIRED="1", FAKE_BOT_LIST="empty")
+    ok, res = c.call("bot_status", online=True)
+    assert ok and res["online"]["nicht_mehr_online"][0]["slug"] == "online-ad", res
+    ok, res = c.call("sync_expired", nur_pruefen=True)
+    assert ok and not res["synced"] and res["abgelaufen"][0]["slug"] == "online-ad"
+    assert (project / "anzeigen" / "online-ad").exists()
+
+    ok, res = c.call("sync_expired")
+    assert ok and res["synced"] and res["abgelaufen"][0]["aufbewahrt_in"] == "anzeigen/_abgelaufen/online-ad", res
+    assert (project / "anzeigen" / "_abgelaufen" / "online-ad" / "bilder" / "a.jpg").is_file()
+    ok, ads = c.call("list_ads")
+    assert ok and ads["abgelaufen_aufbewahrt"] == 1 and [a["slug"] for a in ads["anzeigen"]] == ["entwurf"]
+    ok, lst = c.call("list_expired")
+    assert ok and lst["anzahl"] == 1 and lst["abgelaufen"][0]["frueher_id"] == 3000000001
+    assert all(r["cmd"] in ("status", "list") for r in read_records(record_file))  # online wurde nichts geändert
+
+    ok, res = c.call("restore_ad", ad="online-ad")
+    assert ok and res["slug"] == "online-ad" and res["status"] == "entwurf" and res["frueher_id"] == 3000000001, res
+    # shipping_costs ohne shipping_options blockiert wie bei jedem Entwurf - erst beheben, dann veröffentlichen
+    ok, err = c.call("publish_ad", slug="online-ad")
+    assert not ok and "shipping" in err
+    ok, res = c.call("save_ad", slug="online-ad", fields={"shipping_costs": None, "shipping_options": ["DHL_2"]})
+    assert ok and res["saved"], res
+    ok, res = c.call("publish_ad", slug="online-ad")
+    assert ok and res["published"] and res["id"] == 4000000001, res
+    rec = [r for r in read_records(record_file) if r["cmd"] == "publish"][-1]
+    assert rec["ads"] == "new" and rec["ad_files"] == ["anzeigen/online-ad/ad_online-ad.yaml"]
+
+
+def test_sync_expired_guards(client_factory, project):
+    c = client_factory(KA_KEEP_EXPIRED="1", FAKE_BOT_LIST="garbage")
+    ok, err = c.call("sync_expired")
+    assert not ok and "nicht lesbar" in err
+    assert (project / "anzeigen" / "online-ad").exists()
+
+    c = client_factory(KA_KEEP_EXPIRED="1", FAKE_BOT_LIST="inactive")
+    ok, res = c.call("sync_expired")
+    assert ok and not res["synced"] and res["abgelaufen"] == [] and res["unklar"][0]["slug"] == "online-ad"
+
+    c = client_factory(KA_KEEP_EXPIRED="1", FAKE_BOT_LIST="inactive_expired")
+    ok, res = c.call("sync_expired", nur_pruefen=True)
+    assert ok and res["abgelaufen"][0]["grund"].startswith("abgelaufen") and res["abgelaufen"][0]["ablaufdatum"] == "01.01.2020"
+
+    c = client_factory(KA_KEEP_EXPIRED="1", FAKE_BOT_FAIL="list")
+    ok, res = c.call("sync_expired")
+    assert ok and not res["synced"] and "nichts verschoben" in res["hinweis"]
+
+
+def test_sync_expired_asks_before_moving_everything(client_factory, project):
+    second = project / "anzeigen" / "zweite"
+    (second / "bilder").mkdir(parents=True)
+    text = (project / "anzeigen" / "online-ad" / "ad_online-ad.yaml").read_text(encoding="utf-8")
+    (second / "ad_zweite.yaml").write_text(text.replace("3000000001", "3000000002").replace("  - bilder/a.jpg", "  []"),
+                                           encoding="utf-8")
+    c = client_factory(KA_KEEP_EXPIRED="1", FAKE_BOT_LIST="empty")
+    ok, res = c.call("sync_expired")
+    assert ok and not res["synced"] and "alle_bestaetigt" in res["hinweis"], res
+    assert second.exists()
+    ok, res = c.call("sync_expired", alle_bestaetigt=True)
+    assert ok and res["synced"] and len(res["abgelaufen"]) == 2

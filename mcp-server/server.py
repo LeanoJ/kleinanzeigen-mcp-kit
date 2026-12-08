@@ -750,10 +750,13 @@ def http_security(port: int):
     """Schutz gegen DNS-Rebinding/fremde Host-Header: nur die öffentliche Domain (vom Reverse Proxy) und localhost."""
     from mcp.server.transport_security import TransportSecuritySettings
 
-    public_host = urlparse(PUBLIC_URL).hostname or ""
+    public = urlparse(PUBLIC_URL)
+    public_host = public.hostname or ""
+    # Abweichender Port in KA_PUBLIC_URL (z. B. Tailscale Funnel auf :8443 oder :10000): der Host-Header trägt ihn mit
+    with_port = [f"{public_host}:{public.port}"] if public.port and public.port != 443 else []
     return TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
-        allowed_hosts=[public_host, f"{public_host}:443", f"localhost:{port}", f"127.0.0.1:{port}"],
+        allowed_hosts=[public_host, f"{public_host}:443", *with_port, f"localhost:{port}", f"127.0.0.1:{port}"],
         allowed_origins=[PUBLIC_URL, "https://claude.ai", "https://claude.com"])
 
 

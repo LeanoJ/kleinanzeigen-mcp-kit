@@ -167,6 +167,9 @@ tailscale funnel --bg 18080
 tailscale funnel status          # shows the public https URL
 ```
 
+If port 443 of the node is already used by another funnel, use one of the other two Funnel ports:
+`tailscale funnel --bg --https=10000 http://127.0.0.1:18080` – the public URL then ends in `:10000`.
+
 Set `KA_PUBLIC_URL` to that URL (without trailing slash) and recreate the container. On Unraid 7 you can also use
 the container's built-in *Use Tailscale* option with Funnel enabled.
 The web desktop stays private: open `http://<docker-host>:16080` via the tailnet (`tailscale serve`) or LAN.
@@ -420,6 +423,9 @@ Funnel in der Tailnet-Policy für den Rechner erlauben, dann auf dem Docker-Host
 tailscale funnel --bg 18080
 tailscale funnel status          # zeigt die öffentliche https-URL
 ```
+
+Ist Port 443 des Rechners schon durch einen anderen Funnel belegt, einen der beiden anderen Funnel-Ports nehmen:
+`tailscale funnel --bg --https=10000 http://127.0.0.1:18080` – die öffentliche URL endet dann auf `:10000`.
 
 `KA_PUBLIC_URL` auf diese URL setzen (ohne Schrägstrich am Ende) und den Container neu erstellen. Unter Unraid 7
 geht auch die eingebaute Option *Use Tailscale* am Container mit aktiviertem Funnel.

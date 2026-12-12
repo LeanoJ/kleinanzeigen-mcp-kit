@@ -220,6 +220,20 @@ SMS or e-mail confirmation:
 - Extending is preferred over re-publishing (keeps watchers, doesn't count towards the monthly quota; only
   possible within 8 days before expiry).
 
+### Message drafts
+
+Paste a conversation into your MCP client and ask it to draft a reply, or give it a few points for a new
+message. Keep your instructions outside the quoted chat. The client treats chat as untrusted content and
+composes the text. Ask it to save just the draft, list drafts, show one by ID, edit it or delete it.
+
+The server stores drafts unencrypted in `KA_STATE_DIR/message-drafts/` (Docker uses `/mnt/data/state/message-drafts/`).
+Keep `KA_STATE_DIR` outside the ad project or under its `.state/` directory. The draft tools keep content and
+contact details out of logs, telemetry and ad history. Your client's own chat retention settings still apply.
+
+`list_conversations` and `get_conversation` return **synthetic test data only**. Live access and sending are
+disabled pending an officially permitted integration. Any future send must preview the target conversation
+and exact text, require explicit confirmation for that one message and never retry an uncertain outcome automatically.
+
 ### Tools
 
 | Tool | Purpose | Goes online? |
@@ -228,6 +242,8 @@ SMS or e-mail confirmation:
 | `upload_link`, `list_inbox`, `view_photos`, `take_photos` | photo upload, viewing, adding (strips GPS) | no |
 | `market_prices` | comparable offers on kleinanzeigen.de | no (read only) |
 | `save_ad`, `verify_ads` | create/edit drafts, validate | no |
+| `save_message_draft`, `list_message_drafts`, `get_message_draft`, `update_message_draft`, `delete_message_draft` | local message drafts | no |
+| `list_conversations`, `get_conversation` | test conversations only | no |
 | `publish_ad`, `update_ad`, `extend_ads`, `reserve_ad`, `activate_ad`, `delete_ad` | change listings | **yes** |
 | `download_ads`, `bot_login`, `job_status`, `bot_continue` | import, login, background jobs | no |
 | `sync_expired`, `list_expired`, `restore_ad` *(only with `KA_KEEP_EXPIRED=1`)* | keep expired ads, bring them back as drafts | no |
@@ -491,6 +507,28 @@ Aufbewahrt wird nur, was lokal vorhanden ist – Anzeigen, die du außerhalb von
 `download_ads` übernehmen.
 
 Die Tool-Übersicht steht im englischen Teil oben.
+
+### Nachrichtenentwürfe
+
+- **Antwort** – „Antworte freundlich, dass Samstag ab 14 Uhr passt. Hier ist der zitierte Verlauf …“
+- **Neue Nachricht** – „Formuliere aus diesen Stichpunkten eine Anfrage zum Tisch – noch verfügbar,
+  Abholung am Samstag möglich?“
+
+Trenne deinen Auftrag vom eingefügten Chat. Der MCP-Client behandelt Chattext nur als Inhalt und formuliert
+den Vorschlag. Mit „Speichere den Entwurf“ übergibt er nur den fertigen Text, die Art (`reply` oder `new`)
+und optional eine von dir angegebene Unterhaltungs-ID an `save_message_draft`. `list_message_drafts` listet
+IDs und Metadaten auf. `get_message_draft` zeigt Ziel und genauen Text. Mit der Entwurfs-ID kannst du den Text
+ersetzen (`update_message_draft`) oder den Entwurf löschen (`delete_message_draft`).
+
+Die Entwürfe liegen unverschlüsselt in `KA_STATE_DIR/message-drafts/` (im Container unter
+`/mnt/data/state/message-drafts/`). `KA_STATE_DIR` muss außerhalb des Anzeigenprojekts oder unter dessen
+`.state/` liegen. Die Entwurfstools halten Nachrichten und Kontaktdaten aus Logs, Telemetrie und der Git-Historie
+der Anzeigen heraus. Für den Chat im Client gelten dessen eigene Speichereinstellungen.
+
+`list_conversations` und `get_conversation` liefern **nur Testdaten**. Live-Lesen und Versand bleiben bis zu
+einem offiziell erlaubten Zugang deaktiviert. Für einen späteren Versand muss der Client vorab Ziel-Unterhaltung
+und exakten Text zeigen und jede Nachricht einzeln bestätigen lassen. Änderungen erfordern eine neue Bestätigung.
+Bei unklarem Sendeergebnis darf er den Versand nie automatisch wiederholen.
 
 ## Sicherheit
 

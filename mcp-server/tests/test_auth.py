@@ -8,9 +8,11 @@ import json
 import sys
 import time
 from pathlib import Path
+from unittest.mock import MagicMock
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+from mcp.shared import _otel
 from PIL import Image
 from starlette.testclient import TestClient
 
@@ -150,6 +152,37 @@ def test_full_oauth_flow_and_mcp_access(remote):
            "client_secret": reg.get("client_secret", "")}
     assert client.post("/token", data=ref).status_code == 200
     assert client.post("/token", data=ref).status_code == 400
+
+
+def test_message_content_stays_out_of_telemetry_and_logs(remote, monkeypatch, caplog):
+    client, _, secret = remote
+    _, tok = _full_login(client, secret)
+    auth = {**MCP_HEADERS, "Authorization": f"Bearer {tok.json()['access_token']}"}
+    init = client.post("/mcp", json=INIT, headers=auth)
+    auth["mcp-session-id"] = init.headers["mcp-session-id"]
+    auth["mcp-protocol-version"] = INIT["params"]["protocolVersion"]
+    client.post("/mcp", json={"jsonrpc": "2.0", "method": "notifications/initialized"}, headers=auth)
+    tracer = MagicMock()
+    monkeypatch.setattr(_otel, "_tracer", tracer)
+    caplog.set_level("INFO")
+    text = "PrivateTestnachricht testkontakt@example.invalid"
+
+    def call(rid, name, **args):
+        response = client.post("/mcp", headers=auth, json={
+            "jsonrpc": "2.0", "id": rid, "method": "tools/call",
+            "params": {"name": name, "arguments": args}})
+        assert response.status_code == 200
+        data = next(line for line in response.text.splitlines() if line.startswith("data:"))
+        return json.loads(data.removeprefix("data:"))["result"]
+
+    saved = call(2, "save_message_draft", text=text, kind="new")["structuredContent"]
+    preview = call(3, "get_message_draft", draft_id=saved["draft_id"])
+    assert preview["structuredContent"]["text"] == text
+    assert call(4, "save_message_draft", text=text, kind="reply", conversation_id=text)["isError"]
+    assert call(5, "save_message_draft", text=text, kind=text)["isError"]
+    observed = str(tracer.mock_calls) + caplog.text
+    assert "save_message_draft" in str(tracer.mock_calls) and "get_message_draft" in str(tracer.mock_calls)
+    assert "PrivateTestnachricht" not in observed and "testkontakt@example.invalid" not in observed
 
 
 def test_foreign_redirect_rejected(remote):

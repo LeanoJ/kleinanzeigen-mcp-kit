@@ -1,3 +1,5 @@
+<img align="right" width="104" height="104" src="docker/unraid/kleinanzeigen-mcp.png" alt="Kleinanzeigen MCP">
+
 # kleinanzeigen-mcp
 
 Manage your [kleinanzeigen.de](https://www.kleinanzeigen.de) listings by chatting with **Claude** – on your phone,

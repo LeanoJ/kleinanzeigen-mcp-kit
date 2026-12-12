@@ -8,6 +8,7 @@
   <Privileged>false</Privileged>
   <Overview>Kleinanzeigen-MCP: kleinanzeigen-bot (Chromium + Web-Desktop) mit MCP-Server für Claude (Custom Connector, Login mit Passwort + TOTP). Einrichtung in der Konsole: ka-setup auth / ka-setup credentials.</Overview>
   <Category>Tools:</Category>
+  <Icon>https://raw.githubusercontent.com/LeanoJ/kleinanzeigen-mcp-kit/02adab7fb5978a9fd17c8ad9a4569e08974173f6/docker/unraid/kleinanzeigen-mcp.png</Icon>
   <WebUI>http://[IP]:[PORT:6080]/</WebUI>
   <ExtraParams>--shm-size=1g</ExtraParams>
   <Config Name="MCP-Server (HTTP)" Target="8080" Default="18080" Mode="tcp" Description="Ziel für den Reverse Proxy (kleinanzeigen.deine-domain.de). Nicht am Router freigeben." Type="Port" Display="always" Required="true" Mask="false">18080</Config>

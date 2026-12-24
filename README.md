@@ -225,7 +225,7 @@ SMS or e-mail confirmation:
 | Tool | Purpose | Goes online? |
 |---|---|---|
 | `list_ads`, `get_ad`, `bot_status`, `bot_version` | overview, details, online status/expiry | no |
-| `upload_link`, `list_inbox`, `view_photos`, `take_photos` | photo upload, viewing, adding (strips GPS) | no |
+| `upload_link`, `list_inbox`, `view_photos`, `take_photos`, `restore_photos` | photo upload, viewing, adding (strips GPS), undoing the optional enhancement | no |
 | `market_prices` | comparable offers on kleinanzeigen.de | no (read only) |
 | `save_ad`, `verify_ads` | create/edit drafts, validate | no |
 | `publish_ad`, `update_ad`, `extend_ads`, `reserve_ad`, `activate_ad`, `delete_ad` | change listings | **yes** |
@@ -239,6 +239,13 @@ account. Ads that are no longer listed, or are inactive and past their expiry da
 photos to `anzeigen/_abgelaufen/` – nothing is changed online. *"Put the router back online"* (`restore_ad`) turns
 such an ad into a normal draft; after your OK `publish_ad` posts it as a new ad (counts towards the daily limit).
 Only ads that exist locally can be kept – run `download_ads` once for ads created outside of Claude.
+
+### Optional: gentle photo enhancement (`KA_PHOTO_ENHANCE=1`)
+
+Off by default. When switched on, `take_photos` applies a mild white balance, contrast and sharpening. Nothing is
+retouched or cropped, and white balance is skipped when the photo has no bright neutral area to measure. The
+unenhanced version stays in `bilder/_original/`; `restore_photos` brings it back. Existing ads are not touched.
+`take_photos(enhance=true|false)` overrides the setting for a single call.
 
 ## Security
 
@@ -489,6 +496,13 @@ drei zusätzliche Tools:
 
 Aufbewahrt wird nur, was lokal vorhanden ist – Anzeigen, die du außerhalb von Claude erstellt hast, einmal mit
 `download_ads` übernehmen.
+
+### Optional: Fotos leicht verbessern (`KA_PHOTO_ENHANCE=1`)
+
+Standardmäßig aus. Eingeschaltet passt `take_photos` Weißabgleich, Kontrast und Schärfe leicht an. Es wird nichts
+retuschiert oder zugeschnitten; ohne helle, neutrale Fläche im Bild entfällt der Weißabgleich. Die unverbesserte
+Fassung bleibt in `bilder/_original/`, *„Nimm die Originalfotos“* (`restore_photos`) holt sie zurück. Bestehende
+Anzeigen bleiben unberührt.
 
 Die Tool-Übersicht steht im englischen Teil oben.
 

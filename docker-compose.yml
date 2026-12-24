@@ -29,6 +29,7 @@ services:
       VNC_PASSWORD: ${VNC_PASSWORD:-}
       KA_MAX_PUBLISH_PER_DAY: ${KA_MAX_PUBLISH_PER_DAY:-3}
       KA_KEEP_EXPIRED: ${KA_KEEP_EXPIRED:-0}       # 1 = keep expired ads and make them re-publishable
+      KA_PHOTO_ENHANCE: ${KA_PHOTO_ENHANCE:-0}     # 1 = gently enhance photos when they are added
       TZ: ${TZ:-Europe/Berlin}
     volumes:
       - ${KA_DATA_DIR:-./data}:/mnt/data   # ads (git repo), browser profile, logs, secrets

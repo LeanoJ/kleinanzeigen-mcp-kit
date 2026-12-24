@@ -18,6 +18,8 @@ Env
   KA_ALLOWED_REDIRECT_HOSTS  erlaubte OAuth-Redirect-Hosts (Default claude.ai,claude.com)
   KA_KEEP_EXPIRED         1 = online abgelaufene/entfernte Anzeigen aufbewahren und wieder einstellbar machen
                           (Tools sync_expired, list_expired, restore_ad; Default 0 = aus)
+  KA_PHOTO_ENHANCE        1 = Fotos beim Übernehmen leicht verbessern (Weißabgleich, Kontrast, Schärfe; Originale
+                          bleiben in bilder/_original/; Default 0 = aus, je Aufruf per take_photos(enhance=...) wählbar)
   KA_BOT_CMD, KA_CONSOLE_MODE, KA_INTERACTIVE, KA_BOT_TIMEOUT_S, KA_MAX_PUBLISH_PER_DAY, KA_TOOL_WAIT_S, KA_AUTOCOMMIT
 """
 
@@ -55,6 +57,7 @@ MAX_PUBLISH_PER_DAY = int(os.environ.get("KA_MAX_PUBLISH_PER_DAY", "3"))
 WAIT_S = float(os.environ.get("KA_TOOL_WAIT_S", "45" if REMOTE else "1200"))
 HISTORY = ROOT / "logs" / "publish-history.jsonl"
 KEEP_EXPIRED = os.environ.get("KA_KEEP_EXPIRED", "0").strip().lower() in {"1", "true", "yes", "on", "ja"}
+PHOTO_ENHANCE = os.environ.get("KA_PHOTO_ENHANCE", "0").strip().lower() in {"1", "true", "yes", "on", "ja"}
 
 configure_logging(ROOT)
 store = AdStore(ROOT)
@@ -97,6 +100,13 @@ Solange eine Anzeige noch läuft, immer verlängern (extend_ads) statt neu einst
 """
 if KEEP_EXPIRED:
     INSTRUCTIONS += INSTRUCTIONS_EXPIRED
+
+INSTRUCTIONS_ENHANCE = """\
+Fotos werden beim Übernehmen automatisch leicht verbessert (Weißabgleich, Kontrast, Schärfe). Nach take_photos die
+Ergebnisse mit view_photos ansehen: Farbe und Zustand des Artikels müssen stimmen. Sonst restore_photos.
+"""
+if PHOTO_ENHANCE:
+    INSTRUCTIONS += INSTRUCTIONS_ENHANCE
 
 ANN_READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
 ANN_LOCAL = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
@@ -424,13 +434,26 @@ def upload_link(hinweis: str | None = None) -> dict[str, Any]:
 
 
 @server.tool(ANN_LOCAL)
-def take_photos(slug: str, files: list[str]) -> dict[str, Any]:
+def take_photos(slug: str, files: list[str], enhance: bool | None = None) -> dict[str, Any]:
     """Fotos aus dem Eingang in eine Anzeige übernehmen (nur lokal). files in gewünschter Reihenfolge - das erste wird
     Titelbild. Entfernt EXIF/GPS, richtet aus, verkleinert auf max. 2400 px, speichert als anzeigen/<slug>/bilder/NN.jpg
-    und entfernt die Fotos aus dem Eingang. Neue Anzeige: danach save_ad. Bestehende Anzeige: Bilder werden angehängt."""
+    und entfernt die Fotos aus dem Eingang. Neue Anzeige: danach save_ad. Bestehende Anzeige: Bilder werden angehängt.
+    enhance: Fotos leicht verbessern (Weißabgleich, Kontrast, Schärfe; nichts wird retuschiert oder zugeschnitten).
+    Ohne Angabe gilt die Servereinstellung KA_PHOTO_ENHANCE. Originale bleiben erhalten, zurück mit restore_photos."""
     target = store.resolve(slug) if str(slug).isdigit() else slug
-    res = photos.take_photos(store, target, files, allow_external=not REMOTE)
+    res = photos.take_photos(store, target, files, allow_external=not REMOTE,
+                             enhance=PHOTO_ENHANCE if enhance is None else enhance)
     res["commit"] = _commit(f"{target}: {len(res['fotos'])} Foto(s) übernommen")
+    return res
+
+
+@server.tool(ANN_LOCAL)
+def restore_photos(slug: str, files: list[str] | None = None) -> dict[str, Any]:
+    """Automatisch verbesserte Fotos einer Anzeige auf die unverbesserte Fassung zurücksetzen (nur lokal).
+    files: Namen wie '01.jpg'; ohne Angabe alle. Ist die Anzeige schon online, wirkt es erst nach update_ad."""
+    target = store.resolve(slug) if str(slug).isdigit() else slug
+    res = photos.restore_photos(store, target, files)
+    res["commit"] = _commit(f"{target}: {len(res['zurueckgesetzt'])} Foto(s) auf Original zurückgesetzt")
     return res
 
 

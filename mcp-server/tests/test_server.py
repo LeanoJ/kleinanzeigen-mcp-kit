@@ -14,7 +14,7 @@ from conftest import FAKE_BOT, TEST_PASS, TEST_USER, TESTS, read_records
 SERVER = TESTS.parent / "server.py"
 EXPECTED_TOOLS = {
     "list_ads", "get_ad", "save_ad", "verify_ads", "bot_status", "bot_version", "bot_login", "download_ads",
-    "list_inbox", "take_photos", "view_photos", "market_prices", "upload_link", "job_status", "bot_continue",
+    "list_inbox", "take_photos", "restore_photos", "view_photos", "market_prices", "upload_link", "job_status", "bot_continue",
     "publish_ad", "update_ad", "extend_ads", "reserve_ad", "activate_ad", "delete_ad",
 }
 

@@ -33,6 +33,7 @@ BOT_MANAGED = ("id", "created_on", "updated_on", "content_hash", "repost_count",
 ONLINE_BOUND = ("id", "created_on", "updated_on", "content_hash", "online_state", "expires_on")
 EXPIRED_DIR = "_abgelaufen"
 EXPIRED_META = "abgelaufen.json"
+ORIGINALS_DIR = "_original"  # unverbesserte Fotos in bilder/_original/, nie Teil der Anzeige
 NOT_SETTABLE = frozenset(BOT_MANAGED) | {"active"}
 SCHEMA_LINE = ("yaml-language-server: $schema=https://raw.githubusercontent.com/Second-Hand-Friends/"
                "kleinanzeigen-bot/main/schemas/ad.schema.json")
@@ -196,7 +197,13 @@ class AdStore:
             matches = sorted(ad_path.parent.glob(pattern), key=lambda p: natural_key(p.name)) \
                 if any(c in pattern for c in "*?[") else [ad_path.parent / pattern]
             matches = [m for m in matches if m.is_file()]
-            if not matches:
+            internal = [m for m in matches
+                        if any(part.startswith("_") for part in m.relative_to(ad_path.parent).parts[:-1])]
+            if internal:  # der Bot würde sie hochladen -> Fehler statt stillschweigend weglassen
+                issues.append(issue("error", "images", f"'{pattern}' erfasst interne Dateien (z. B. "
+                                                       f"{internal[0].relative_to(ad_path.parent).as_posix()})"))
+                matches = [m for m in matches if m not in internal]
+            elif not matches:
                 issues.append(issue("blocker", "images", f"Kein Bild gefunden für '{pattern}'"))
             for m in matches:
                 if m.suffix.lower() not in IMAGE_EXT:

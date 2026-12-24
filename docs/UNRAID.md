@@ -39,6 +39,7 @@ docker login ghcr.io -u <github-user>
 | Daten | `/mnt/user/appdata/kleinanzeigen-mcp` |
 | Ports (Host) | 18080 → MCP, 16080 → Desktop – **nicht** am Router freigeben |
 | Abgelaufene Anzeigen aufbewahren (`KA_KEEP_EXPIRED`) | `0` = aus (Standard), `1` = abgelaufene Anzeigen sichern und wieder einstellbar machen |
+| Fotos leicht verbessern (`KA_PHOTO_ENHANCE`) | `0` = aus (Standard), `1` = Fotos beim Übernehmen leicht verbessern, Originale bleiben erhalten |
 
 `--shm-size=1g` steht schon in den Extra-Parametern (Chromium braucht Shared Memory).
 

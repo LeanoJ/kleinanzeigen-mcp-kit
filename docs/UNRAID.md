@@ -28,7 +28,7 @@ docker login ghcr.io -u <github-user>
 ## 2. Container anlegen
 
 1. `docker/unraid/kleinanzeigen-mcp.xml` nach `/boot/config/plugins/dockerMan/templates-user/` kopieren
-   (`GITHUB_OWNER` darin durch deinen GitHub-Benutzer ersetzen).
+   (`YOUR_GITHUB_USER` darin durch deinen GitHub-Benutzer ersetzen).
 2. Unraid → Docker → **Add Container** → Template `kleinanzeigen-mcp` wählen und ausfüllen:
 
 | Feld | Beispiel |
@@ -40,6 +40,15 @@ docker login ghcr.io -u <github-user>
 | Ports (Host) | 18080 → MCP, 16080 → Desktop – **nicht** am Router freigeben |
 | Abgelaufene Anzeigen aufbewahren (`KA_KEEP_EXPIRED`) | `0` = aus (Standard), `1` = abgelaufene Anzeigen sichern und wieder einstellbar machen |
 | Fotos leicht verbessern (`KA_PHOTO_ENHANCE`) | `0` = aus (Standard), `1` = Fotos beim Übernehmen leicht verbessern, Originale bleiben erhalten |
+| Nachrichten (`KA_MESSAGES`) | `demo` (Standard) für Testdaten oder `live` für das angemeldete Postfach |
+| Max. Antworten pro Tag (`KA_MAX_MESSAGES_PER_DAY`) | `20` (Standard) |
+
+**Wechsel von einem anderen Image:** Alten Container stoppen und das gesamte Datenverzeichnis sichern.
+Im bestehenden Container das Repository auf `ghcr.io/leanoj/kleinanzeigen-mcp-kit:latest` ändern,
+die Zuordnung zu `/mnt/data`, URLs und Ports beibehalten. Die beiden Variablen bei Bedarf von Hand ergänzen.
+Vor dem Aktivieren die [Hinweise zum Postfach](../README.md#postfach) lesen. Nach dem Start mit
+`list_conversations` prüfen, ob `testdaten` zum gewählten Modus passt. Dafür ist kein Versand nötig.
+Nie zwei Container mit demselben Browserprofil gleichzeitig starten.
 
 `--shm-size=1g` steht schon in den Extra-Parametern (Chromium braucht Shared Memory).
 

@@ -27,7 +27,8 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -372,6 +373,20 @@ class Runner:
                 self.lock_path.unlink(missing_ok=True)
         except (OSError, ValueError):
             pass
+
+    @contextmanager
+    def exclusive(self, command: str) -> Iterator[None]:
+        """Browserprofil ohne Bot-Prozess benutzen (Nachrichten): dieselbe Sperre wie ein Bot-Lauf."""
+        if not self._thread_lock.acquire(timeout=5):
+            raise BotBusyError("Der Bot ist gerade beschäftigt. Gleich noch einmal versuchen.")
+        try:
+            self._acquire_lock(command)
+            try:
+                yield
+            finally:
+                self._release_lock()
+        finally:
+            self._thread_lock.release()
 
     # ------------------------------------------------------------------ scoped config
 

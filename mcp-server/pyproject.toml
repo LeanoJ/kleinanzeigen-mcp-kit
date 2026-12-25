@@ -13,6 +13,7 @@ dependencies = [
     "python-multipart>=0.0.20",
     "qrcode>=8",
     "uvicorn>=0.30",
+    "websockets>=14",
 ]
 
 [dependency-groups]

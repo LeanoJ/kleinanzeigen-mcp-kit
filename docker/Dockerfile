@@ -32,7 +32,7 @@ RUN <<EOF
     fonts-dejavu-core fonts-liberation fonts-noto-core fonts-noto-color-emoji fonts-noto-mono \
     libegl1 libgl1-mesa-dri libglx-mesa0 \
     locales openbox tzdata ssl-cert x11-utils \
-    git python3 python3-venv
+    git python3 python3-venv tini
   for locale in $LOCALES; do sed -i "s/^# *\($locale \)/\1/" /etc/locale.gen; done
   locale-gen
 
@@ -124,12 +124,14 @@ ENV LANG=$DEFAULT_LANG \
     KA_CREDENTIALS_FILE=/mnt/data/secrets/credentials.env \
     KA_SKELETON=/opt/ka-mcp/skeleton \
     KA_BOT_CMD='["/opt/kleinanzeigen-bot"]' \
-    KA_INTERACTIVE=1
+    KA_INTERACTIVE=1 \
+    KA_MESSAGES=demo
 
 EXPOSE 8080 6080
 VOLUME /mnt/data
 HEALTHCHECK --interval=60s --timeout=5s --start-period=90s CMD curl -fsS http://127.0.0.1:8080/healthz || exit 1
-ENTRYPOINT ["/bin/bash", "/opt/run-mcp.sh"]
+# tini als Prozess 1 räumt beendete Chromium-Unterprozesse ab (der Server selbst tut das nicht)
+ENTRYPOINT ["/usr/bin/tini", "--", "/bin/bash", "/opt/run-mcp.sh"]
 
 # ---------------------------------------------------------------------------- Tests (Linux, inkl. PTY)
 FROM app AS test

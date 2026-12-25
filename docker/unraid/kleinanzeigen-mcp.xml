@@ -8,6 +8,7 @@
   <Privileged>false</Privileged>
   <Overview>Kleinanzeigen-MCP: kleinanzeigen-bot (Chromium + Web-Desktop) mit MCP-Server für Claude (Custom Connector, Login mit Passwort + TOTP). Einrichtung in der Konsole: ka-setup auth / ka-setup credentials.</Overview>
   <Category>Tools:</Category>
+  <Icon>https://raw.githubusercontent.com/LeanoJ/kleinanzeigen-mcp-kit/main/docker/unraid/kleinanzeigen-mcp.png</Icon>
   <WebUI>http://[IP]:[PORT:6080]/</WebUI>
   <ExtraParams>--shm-size=1g</ExtraParams>
   <Config Name="MCP-Server (HTTP)" Target="8080" Default="18080" Mode="tcp" Description="Ziel für den Reverse Proxy (kleinanzeigen.deine-domain.de). Nicht am Router freigeben." Type="Port" Display="always" Required="true" Mask="false">18080</Config>
@@ -19,6 +20,8 @@
   <Config Name="VNC-Passwort" Target="VNC_PASSWORD" Default="" Description="Zusätzliches Passwort des Web-Desktops (mind. 6 Zeichen; leer = wird erzeugt und unter /mnt/data/.vnc-password gespeichert)" Type="Variable" Display="always" Required="false" Mask="true"></Config>
   <Config Name="Abgelaufene Anzeigen aufbewahren" Target="KA_KEEP_EXPIRED" Default="0|1" Description="1 = Anzeigen, die online abgelaufen oder vom Portal entfernt sind, bleiben mit Text, Preis und Fotos erhalten und lassen sich wieder einstellen (Tools sync_expired, list_expired, restore_ad). 0 = aus." Type="Variable" Display="always" Required="false" Mask="false">0</Config>
   <Config Name="Fotos leicht verbessern" Target="KA_PHOTO_ENHANCE" Default="0|1" Description="1 = Weißabgleich, Kontrast und Schärfe beim Übernehmen leicht anpassen. Originale bleiben in bilder/_original/ und lassen sich zurückholen (restore_photos). 0 = aus." Type="Variable" Display="always" Required="false" Mask="false">0</Config>
+  <Config Name="Nachrichten" Target="KA_MESSAGES" Default="demo|live" Description="demo = Testdaten ohne Versand. live = echtes Postfach lesen und nach Freigabe auf bestehende Unterhaltungen antworten. Hinweise in der README beachten." Type="Variable" Display="always" Required="false" Mask="false">demo</Config>
+  <Config Name="Max. Antworten pro Tag" Target="KA_MAX_MESSAGES_PER_DAY" Default="20" Description="Tageslimit für Antworten über den MCP-Server." Type="Variable" Display="advanced" Required="false" Mask="false">20</Config>
   <Config Name="Max. Veröffentlichungen pro Tag" Target="KA_MAX_PUBLISH_PER_DAY" Default="3" Type="Variable" Display="advanced" Required="false" Mask="false">3</Config>
   <Config Name="Zeitzone" Target="TZ" Default="Europe/Berlin" Type="Variable" Display="advanced" Required="false" Mask="false">Europe/Berlin</Config>
 </Container>

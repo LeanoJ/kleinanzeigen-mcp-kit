@@ -1,3 +1,5 @@
+<img align="right" width="104" height="104" src="docker/unraid/kleinanzeigen-mcp.png" alt="Kleinanzeigen MCP">
+
 # kleinanzeigen-mcp
 
 Manage your [kleinanzeigen.de](https://www.kleinanzeigen.de) listings by chatting with **Claude** – on your phone,
@@ -232,6 +234,26 @@ SMS or e-mail confirmation:
 | `download_ads`, `bot_login`, `job_status`, `bot_continue` | import, login, background jobs | no |
 | `sync_expired`, `list_expired`, `restore_ad` *(only with `KA_KEEP_EXPIRED=1`)* | keep expired ads, bring them back as drafts | no |
 
+### Inbox and replies
+
+The default `KA_MESSAGES=demo` uses sample conversations and cannot send messages. To use your own inbox,
+set `KA_MESSAGES=live` in Unraid or in the Compose `.env` file, recreate the container and make sure the bot is
+signed in. For local use, set the variable before starting the server. Chromium needs a persistent
+`browser.user_data_dir` and `use_private_window: false`. It shares the bot's profile and lock.
+
+1. `list_conversations` shows up to 50 recent conversations. Use `nur_ungelesene=true` to filter that list.
+   Check `testdaten` and open one thread with `get_conversation`.
+2. Save a reply with `save_message_draft` using `kind=reply` and the conversation ID.
+   Manage drafts with `list_message_drafts`, `get_message_draft`, `update_message_draft` and `delete_message_draft`.
+3. `preview_message_draft` returns the recipient, listing, text and approval code. Review each reply before
+   authorizing `send_message_draft`. Changes to the text, recipient or thread invalidate the code.
+   If delivery is uncertain, check the thread before doing anything else. Never resend automatically.
+
+Only existing threads support replies. A draft with `kind=new` cannot start a conversation.
+`KA_MAX_MESSAGES_PER_DAY` defaults to 20. The inbox uses an unofficial interface that may change or violate
+the site's terms. Your chat client receives the messages you open. Drafts are stored unencrypted in
+`KA_STATE_DIR/message-drafts/` (Docker: `/mnt/data/state/message-drafts/`). Keep this directory and its backups private.
+
 ### Optional: keep expired ads (`KA_KEEP_EXPIRED=1`)
 
 Off by default. When switched on, *"check for expired ads"* (`sync_expired`) compares your local ads with your
@@ -252,7 +274,7 @@ unenhanced version stays in `bilder/_original/`; `restore_photos` brings it back
 - Single-user OAuth 2.1 (via the MCP SDK): password (PBKDF2) + TOTP, redirects only to `claude.ai`/`claude.com`,
   hashed tokens bound to this server, lockout after 5 failures, TOTP replay protection.
 - The bot password is stored in `<data>/secrets/credentials.env` (mode 600) and only passed to the bot process.
-- Guard rails: every write runs against a temporary config containing only the target ad; no `all`/`due`/`--force`;
+- Guard rails: each listing change runs against a temporary config containing only the target ad; no `all`/`due`/`--force`;
   daily publish limit; drafts can't be updated/deleted; uncertain results are never retried automatically.
 - Upload links are HMAC-signed and expire after 30 minutes; in server mode photos are only taken from the inbox.
 - Ports are not meant to be forwarded directly; KasmVNC has its own password in addition.
@@ -482,6 +504,29 @@ SMS- oder E-Mail-Bestätigung:
   *„was ist online?“*
 - Verlängern statt neu einstellen (behält Merker, zählt nicht ins Kontingent; nur ≤ 8 Tage vor Ablauf).
 
+<a id="postfach"></a>
+
+### Postfach und Antworten
+
+Mit `KA_MESSAGES=demo` (Standard) siehst du nur Testdaten. Ein Versand ist ausgeschlossen.
+Für dein eigenes Postfach setze `KA_MESSAGES=live` in Unraid oder in der Compose-Datei `.env`, erstelle den Container
+neu und prüfe den Bot-Login. Lokal setzt du die Variable vor dem Serverstart. Chromium verwendet das angemeldete
+Bot-Profil (`browser.user_data_dir` gesetzt, `use_private_window: false`) und dieselbe Sperre wie der Bot.
+
+1. `list_conversations` zeigt bis zu 50 aktuelle Unterhaltungen. Mit `nur_ungelesene=true` filterst du diese Liste.
+   Prüfe `testdaten` und öffne einen Verlauf mit `get_conversation`.
+2. Speichere die Antwort mit `save_message_draft`, `kind=reply` und der Unterhaltungs-ID. Verwalte Entwürfe mit
+   `list_message_drafts`, `get_message_draft`, `update_message_draft` und `delete_message_draft`.
+3. `preview_message_draft` zeigt Empfänger, Anzeige, Text und Freigabe-Code. Prüfe jede Antwort einzeln vor
+   der Freigabe für `send_message_draft`. Bei Änderungen an Text, Empfänger oder Verlauf verfällt der Code.
+   Ist das Ergebnis unklar, prüfe den Verlauf. Niemals automatisch erneut senden.
+
+Nur bestehende Unterhaltungen lassen sich beantworten. Mit `kind=new` kannst du lediglich einen Entwurf erstellen.
+`KA_MAX_MESSAGES_PER_DAY` begrenzt die Antworten auf standardmäßig 20 pro Tag. Der Zugriff erfolgt über eine
+inoffizielle Schnittstelle, die sich ändern kann. Die Nutzung kann gegen die Nutzungsbedingungen verstoßen.
+Gelesene Nachrichten gehen an deinen Chat-Client. Entwürfe liegen unverschlüsselt unter
+`KA_STATE_DIR/message-drafts/` (Docker: `/mnt/data/state/message-drafts/`). Schütze auch die Sicherungen.
+
 ### Optional: abgelaufene Anzeigen aufbewahren (`KA_KEEP_EXPIRED=1`)
 
 Standardmäßig aus; in der Unraid-Vorlage das Feld *Abgelaufene Anzeigen aufbewahren* auf `1` stellen. Dann gibt es
@@ -511,7 +556,7 @@ Die Tool-Übersicht steht im englischen Teil oben.
 - Ein-Nutzer-OAuth 2.1 (über das MCP-SDK): Passwort (PBKDF2) + TOTP, Weiterleitungen nur zu `claude.ai`/`claude.com`,
   Tokens gehasht und an diesen Server gebunden, Sperre nach 5 Fehlversuchen, Schutz gegen Code-Wiederverwendung.
 - Das Bot-Passwort liegt in `<daten>/secrets/credentials.env` (Rechte 600) und geht nur an den Bot-Prozess.
-- Leitplanken: Jede schreibende Aktion läuft gegen eine temporäre Config mit nur der Zielanzeige; kein
+- Leitplanken: Jede Anzeigenänderung läuft gegen eine temporäre Config mit nur der Zielanzeige; kein
   `all`/`due`/`--force`; Tageslimit; Entwürfe lassen sich nicht aktualisieren/löschen; unsichere Ergebnisse werden
   nie automatisch wiederholt.
 - Upload-Links sind HMAC-signiert und 30 Minuten gültig; im Server-Betrieb werden Fotos nur aus dem Eingang übernommen.
